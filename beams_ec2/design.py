@@ -142,15 +142,15 @@ def _executive_summary_df_report_base(results: pd.DataFrame, summary: pd.DataFra
     n_total = len(results)
     n_ok = int((results.get("status", pd.Series(dtype=str)) == "OK").sum())
     n_fail = int((results.get("status", pd.Series(dtype=str)) == "Falha").sum())
-    n_sls = int(results.get("service_status", pd.Series(dtype=str)).astype(str).str.contains("Verificar", case=False, na=False).sum()) if "service_status" in results.columns else 0
+    n_sls = int((~results['service_status'].isin(['OK','Informativo'])).sum()) if 'service_status' in results else 0
     n_vigas = results.get("member", pd.Series(dtype=str)).astype(str).nunique() if "member" in results.columns else 0
     eta_max = results.get("eta_global", pd.Series(dtype=float)).apply(lambda x: finite(x, 0.0)).max() if "eta_global" in results.columns else 0.0
     return pd.DataFrame([
         ["Norma de cálculo", "NP EN 1992-1-1", "configuração fixa"],
         ["Vigas distintas", n_vigas, "por member"],
         ["Envelopes analisados", n_total, "member/case/name/story"],
-        ["Casos OK", n_ok, "ELU verificado"],
-        ["Falhas ELU", n_fail, "consultar Falhas"],
+        ["Casos OK", n_ok, "critérios incluídos no âmbito da análise"],
+        ["Casos com incumprimento", n_fail, "consultar Incumprimentos"],
         ["Avisos ELS", n_sls, "confirmar em casos críticos"],
         ["Utilização global máxima", float(eta_max), "máximo entre flexão, VEd/VRd,max e TEd/TRd,max"],
         ["Resumo por viga", len(summary) if summary is not None else 0, "caso governante por viga"],

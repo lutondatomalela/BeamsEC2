@@ -36,3 +36,9 @@ class SectionScopeTests(unittest.TestCase):
         self.assertEqual(len(frames),11)
         self.assertNotIn('08_Memoria_Calculo',frames)
         self.assertEqual(source_name(r'C:\Users\Nome\Projecto\esforcos.csv'),'esforcos.csv')
+
+    def test_executive_summary_counts_incomplete_service_checks(self):
+        from beams_ec2.design import _executive_summary_df_report_base
+        r=pd.DataFrame({'member':[1,2,3], 'status':['OK','Verificar','Falha'], 'service_status':['OK','Dados insuficientes','Não verifica']})
+        table=_executive_summary_df_report_base(r,r).set_index('Indicador')
+        self.assertEqual(table.loc['Avisos ELS','Valor'],2)
