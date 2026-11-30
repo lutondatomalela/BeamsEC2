@@ -1,3 +1,12 @@
+# v0.1.3-dev6 — ELS da secção e memória compacta
+
+- Âmbito público limitado às verificações ELS da secção nos esforços importados: Station não utilizado, sem interpolação de esforços ou integração de flechas.
+- Flecha explicitamente fora do âmbito, sem valor numérico ou aprovação; a sua exclusão não elimina limitações N-M ou combinações realmente ausentes.
+- Fluência e retração automáticas com h0=2Ac/u e uma idade efectiva. Entrada simplificada: RH, idade de carregamento, idade final e classe de cimento. Início de secagem de 7 dias identificado como hipótese.
+- XLSX compacto com 11 folhas, ELS por armadura distinta e por combinação, sem duplicar uma memória extensa para cada combinação ELU. Envelopes ELU preservados individualmente.
+- Origem identificada apenas pelo nome do ficheiro, incluindo caminhos Windows.
+- Testes garantem ausência de integração, independência de Station, manutenção da limitação axial e estrutura compacta.
+
 # v0.1.3-dev5 — apresentação da aplicação
 
 - Navegação agrupada em visão geral, dados, resultados e documentação.

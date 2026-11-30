@@ -192,3 +192,8 @@ Esta é uma distribuição de teste. As limitações do motor original documenta
 O ícone em `assets/beamsec2.ico` é incorporado no executável; `assets/beamsec2.png` identifica a janela. Ambos se baseiam na identidade da capa do repositório. A distribuição não requer ficheiros de imagem externos.
 
 A memória distingue nós de distâncias em metros, inclui seleções e governantes ELS e documenta todas as combinações efetivamente calculadas. O cabeçalho inclui os estados Verificar. Uma flecha sem dados suficientes aparece como não verificada, sem apresentar o valor estimado como resultado validado.
+
+
+### Âmbito atual — ELS da secção
+
+Nesta fase, Station não é utilizado. São verificadas tensões e fendilhação nos esforços das secções importadas, com fluência e retração automáticas. A flecha fica fora do âmbito, sem resultado numérico nem aprovação. Esforço normal relevante continua a exigir verificação N-M própria. A memória XLSX é compacta (11 folhas) e identifica a origem apenas pelo nome do ficheiro. Consulte o guia atual em docs/UTILIZACAO.md; etapas anteriores estão documentadas no CHANGELOG.

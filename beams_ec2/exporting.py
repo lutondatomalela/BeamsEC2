@@ -7,7 +7,7 @@ import pandas as pd
 import xlsxwriter
 
 
-def workbook_frames(app):
+def full_workbook_frames(app):
     from . import design as d, advanced as s
     results = app.df_results if app.df_results is not None else pd.DataFrame()
     summary = app.df_summary if app.df_summary is not None else pd.DataFrame()
@@ -31,6 +31,51 @@ def workbook_frames(app):
     yield '15_Shortlists', app.build_shortlists_df()
     for name, attr in [('16_Validacao','df_validation'), ('16A_Testes_Internos','df_internal_tests'), ('17_Notas_EC2','df_notes')]:
         yield name, getattr(app, attr, None)
+
+
+def source_name(value):
+    return str(value or '').replace('\\','/').rsplit('/',1)[-1]
+
+
+def compact_workbook_frames(app):
+    from . import design as d, advanced as a
+    r = app.df_results
+    yield '00_Info', app._metadata_df()
+    yield '01_Parametros', app._parameters_df()
+    summary=app.df_summary if app.df_summary is not None else pd.DataFrame()
+    fields=['member','name','story','case','section_geometry_summary','bot_rebar','top_rebar','skin_rebar','solution','status','service_cage_id','service_scope','service_status','service_pending_checks']
+    yield '02_Resumo', summary[[c for c in fields if c in summary]]
+    yield '03_Esforcos_Importados', getattr(app,'df_raw',app.df_clean)
+    flex=d._flexure_audit_df_report_base(r).reset_index(drop=True)
+    vt=d._vt_audit_df_report_base(r).reset_index(drop=True)
+    yield '04_ELU', pd.concat([flex,vt[[c for c in vt if c not in flex]]],axis=1)
+    sls=a._sls_audit_df_advanced(r)
+    # Each distinct cage has the same ELS response across its ELU cases.
+    keys=[c for c in ('member','story','name','service_cage_id') if c in r]
+    if keys:
+        mask=~r.duplicated(keys)
+        sls=sls.loc[mask].copy()
+        sls=sls.drop(columns=['case'],errors='ignore')
+        sls.insert(0,'Identificador de armadura',r.loc[mask,'service_cage_id'].values if 'service_cage_id' in r else '')
+    yield '05_ELS_por_Armadura', sls
+    yield '06_Pormenorizacao', getattr(app,'df_longitudinal_detailing',None)
+    yield '07_Grupos_Combinacoes', getattr(app,'df_combination_groups',None)
+    combos=getattr(app,'df_sls_combinations',pd.DataFrame())
+    fields=['member','story','name','service_cage_id','service_combination','service_group','service_scope','service_sigma_s_MPa','service_sigma_c_MPa','service_wk_est_mm','service_stress_status','service_concrete_status','service_crack_status','service_creep_status','service_status','service_axial_ratio','service_phi_creep','service_eps_cs_permille','service_note']
+    yield '08_ELS_Combinacoes', combos[[c for c in fields if c in combos]]
+    yield '09_Validacao', app.df_validation
+    yield '10_Notas', app.df_notes
+
+
+def workbook_frames(app):
+    frames=compact_workbook_frames(app) if getattr(app,'_compact_workbook',False) else full_workbook_frames(app)
+    for name,frame in frames:
+        if name=='00_Info' and frame is not None:
+            frame=frame.copy()
+            for i in frame.index:
+                if 'ficheiro' in str(frame.iloc[i,0]).lower() and frame.shape[1]>1:
+                    frame.iloc[i,1]=source_name(frame.iloc[i,1])
+        yield name,frame
 
 
 def _excel_value(value):
@@ -94,7 +139,7 @@ def export_snapshot(app):
     """Read Tk values on the UI thread; workers receive only plain data."""
     from types import SimpleNamespace, MethodType
     from .release import BeamsEC2App
-    snapshot = SimpleNamespace(input_file_path=app.input_file_path)
+    snapshot = SimpleNamespace(input_file_path=source_name(app.input_file_path), _compact_workbook=getattr(app,"_compact_workbook",False))
     for name, value in vars(app).items():
         if name.startswith('df_'):
             setattr(snapshot, name, value.copy(deep=True) if isinstance(value, pd.DataFrame) else value)

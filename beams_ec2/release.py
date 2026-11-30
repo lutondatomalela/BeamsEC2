@@ -11,7 +11,7 @@ from . import advanced as _implementation
 from .table_io import read_table_file
 globals().update({k: v for k, v in vars(_implementation).items() if not k.startswith("__")})
 
-APP_VERSION = "v0.1.3-dev5"
+APP_VERSION = "v0.1.3-dev6"
 APP_TITLE = "BeamsEC2 - Dimensionamento de Vigas Segundo o EC2"
 APP_AUTHOR = ""
 APP_TABLE_DESCRIPTION = (
@@ -92,7 +92,7 @@ def _build_sidebar_clean(self, parent):
     ttk.Checkbutton(params, text="Reduzir para casos governantes", variable=self.var_reduce_cases).grid(row=7, column=0, columnspan=2, sticky="w", padx=6, pady=3)
     ttk.Checkbutton(params, text="Gerar resumo por viga", variable=self.var_summary).grid(row=8, column=0, columnspan=2, sticky="w", padx=6, pady=3)
     self._add_label_entry(params, "Combinações ELU", self.var_elu_cases, 9)
-    ttk.Label(params, text="Opcional: listas/intervalos, ex. 101-117 201-208", wraplength=330).grid(row=10, column=0, columnspan=2, sticky="w", padx=6)
+    ttk.Label(params, text="Listas/intervalos, ex. 101-117 201-208", wraplength=330).grid(row=10, column=0, columnspan=2, sticky="w", padx=6)
     params.columnconfigure(1, weight=1)
 
     sls = ttk.LabelFrame(parent, text="3. Estados-limite de serviço")
@@ -184,13 +184,13 @@ def _build_instructions_clean(self, parent):
         f"Colunas opcionais para identificação de secções T ou I:\n{geometry}\n\n"
         "Use o botão ‘Guardar tabela-tipo’ para obter um ficheiro preparado com os cabeçalhos reconhecidos.\n\n"
         "3. COMBINAÇÕES DE AÇÕES\n"
-        "Para ELU, importe os pontos necessários para representar os extremos de momento, esforço transverso e torção. Para ELS, cada combinação deve conter pelo menos três estações; recomendam-se cinco ou mais, incluindo apoios, mudanças de sinal e máximos interiores.\n\n"
+        "Para ELU, importe os pontos necessários para representar os extremos de momento, esforço transverso e torção. Nesta fase, as verificações ELS são realizadas nas secções com esforços importados. Station não é utilizado; não são interpolados esforços nem calculadas flechas.\n\n"
         "4. GEOMETRIA\n"
         "Secções rectangulares utilizam HY e HZ. Secções T podem ser definidas por BF e HF. Secções I podem ser introduzidas pelas dimensões dos banzos e da alma ou identificadas através das propriedades geométricas. Confirme sempre a geometria indicada no separador de envelopes antes de aceitar o cálculo.\n\n"
         "5. Estados Limites de Serviço - ELS\n"
         "Preencha os campos ELU e ELS característica, frequente e quase-permanente com números ou intervalos (ex.: 101-117 201-208). Cada combinação pertence a um único grupo; casos não classificados são excluídos. Não deduza o regime a partir de CQC. Característica: tensões no aço e no betão. Quase-permanente: fendilhação, flecha e controlo da hipótese de fluência linear. Frequente: resultados informativos nesta implementação. Para uma avaliação ELS completa, indique característica e quase-permanente. A condição de apoio pode ser global ou definida na tabela.\n\n"
-        "DADOS ELS INSUFICIENTES\n"
-        "Uma verificação incompleta não é uma falha resistente nem um resultado OK. Consulte as verificações individuais e o diagnóstico ELS por combinação. Para flecha, forneça Station (m) com posições físicas ao longo de todo o vão, incluindo apoios e extremos interiores: pelo menos três posições distintas, preferencialmente cinco ou mais. Identificadores de nós não são distâncias; não substitua as posições por uma distribuição uniforme inventada. Confirme comprimento, condição de apoio e armadura utilizada. Se só existirem esforços nas extremidades, mantenha a flecha como não verificada e complemente o diagrama ou verifique-a num modelo externo. Verificações já concluídas continuam identificadas separadamente.\n\n"
+        "ÂMBITO ELS E LIMITAÇÕES\n"
+        "Station não é necessário nem considerado nesta fase. As tensões e a fendilhação são verificadas nos esforços das secções importadas, com fluência e retração automáticas. Defina RH, idade de carregamento, idade final e classe de cimento; h0 é calculado pela geometria e ts=7 dias é uma hipótese simplificada registada no relatório. A flecha fica fora do âmbito e não recebe resultado numérico ou aprovação. Esforço normal relevante é uma limitação do modelo de flexão simples, não uma combinação em falta; exige verificação N-M própria. Um OK de secção não constitui verificação de deformação da viga.\n\n"
         "6. RESULTADOS\n"
         "‘OK’ indica cumprimento dos critérios implementados. ‘Falha’ identifica incumprimento. ‘Verificar’ assinala dados insuficientes, hipóteses que exigem confirmação ou situações fora do âmbito automático. A memória de cálculo contém os dados e resultados de auditoria; os relatórios em PDF destinam-se à apresentação.\n\n"
         "7. CONTROLO DE QUALIDADE\n"
@@ -386,3 +386,23 @@ BeamsEC2App.validate_inputs = _validate_inputs_explicit
 
 from .interface import install as _install_interface
 _install_interface(BeamsEC2App, BeamsEC2App._build_sidebar)
+
+_metadata_source_base = BeamsEC2App._metadata_df
+def _metadata_source(self):
+    from .exporting import source_name
+    frame = _metadata_source_base(self).copy()
+    for i in frame.index:
+        if 'ficheiro' in str(frame.iloc[i,0]).lower() and frame.shape[1]>1:
+            frame.iloc[i,1] = source_name(frame.iloc[i,1])
+    return frame
+BeamsEC2App._metadata_df = _metadata_source
+
+_parameters_scope_base = BeamsEC2App._parameters_df
+def _parameters_scope(self):
+    frame=_parameters_scope_base(self).copy()
+    if not getattr(self,'_section_only_els',False):return frame
+    excluded=['Limite de flecha','Método de flecha','Combinação ELS','Regime ELS','ts [dias]']
+    frame=frame[~frame.iloc[:,0].astype(str).isin(excluded)]
+    extra=pd.DataFrame([['Âmbito ELS','Tensões e fendilhação da secção; flecha fora do âmbito'],['Fluência e retração','Cálculo automático; h0 = 2Ac/u; uma idade de carregamento'],['Início da secagem ts [dias]','7 (hipótese simplificada)']],columns=frame.columns)
+    return pd.concat([frame,extra],ignore_index=True)
+BeamsEC2App._parameters_df = _parameters_scope

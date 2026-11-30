@@ -37,6 +37,7 @@ def parameters(base, group):
 
 def policy(raw, group):
     out=raw.copy(); out['service_group']=group
+    section_only = raw.get('service_scope') == 'Secção (sem flecha)'
     if group == 'ELS_FREQ':
         for key in ('crack','deflection','stress','concrete'):
             out['service_'+key+'_status']='Informativo'
@@ -52,12 +53,15 @@ def policy(raw, group):
                                      if c=='Não verifica' else 'Dados insuficientes')
         inferred = any(word in str(raw.get('service_diagram_source',''))
                        for word in ('ordem das linhas', 'ajustadas', 'normalizadas'))
-        if inferred or raw.get('service_diagram_quality')=='Insuficiente' or raw.get('service_status')=='Dados insuficientes':
+        if not section_only and (inferred or raw.get('service_diagram_quality')=='Insuficiente' or raw.get('service_status')=='Dados insuficientes'):
             out['service_deflection_status']='Dados insuficientes'
     if raw.get('service_axial_ratio',0)>0.10:
         for name in active:
             out['service_'+name+'_status']='Dados insuficientes'
         if group=='ELS_QP':out['service_creep_status']='Dados insuficientes'
+    if section_only:
+        out['service_deflection_status'] = 'Fora do âmbito'
+        active = tuple(n for n in active if n != 'deflection')
     statuses=[out['service_'+n+'_status'] for n in active]
     if group=='ELS_QP':statuses.append(out['service_creep_status'])
     out['service_status']=('Não verifica' if 'Não verifica' in statuses else
@@ -79,6 +83,13 @@ def envelope(items):
            ('concrete','ELS_CAR','service_sigma_c_MPa','service_sigma_c_lim_MPa',
             ['service_sigma_c_MPa','service_sigma_c_lim_MPa','service_concrete_status']),
            ('creep','ELS_QP','service_sigma_c_MPa','service_sigma_c_lim_MPa',['service_creep_status'])]
+    section_only = bool(items) and all(d.get('service_scope') == 'Secção (sem flecha)' for d in items)
+    if section_only:
+        specs = [s for s in specs if s[0] != 'deflection']
+        result['service_deflection_status'] = 'Fora do âmbito'
+        result['service_combination_deflection'] = ''
+        for field in ('instant','final','est','lim'):
+            result['service_deflection_'+field+'_mm'] = float('nan')
     missing=[]
     for name,group,value,limit,keys in specs:
         candidates=[d for d in items if d.get('service_group')==group and
@@ -101,6 +112,9 @@ def envelope(items):
     result['service_combinations_list']='; '.join(str(d.get('service_combination','')) for d in items)
     result['service_governing_combination']=result.get('service_combination_deflection','')
     result['service_note']='Grupos explícitos: tensões CAR; fissuração e flecha QP; frequentes informativos.'
+    if section_only:
+        result['service_note'] = result['service_note'].replace('fissuração e flecha QP','fissuração QP')
+        result['service_note'] += ' Âmbito: secções importadas; flecha não incluída nesta fase (sem Station).'
     if missing:result['service_note']+=' Grupos em falta ou sem resultados: '+', '.join(sorted(set(missing)))+'.'
     if result['service_creep_status']=='Requer fluência não linear':
         result['service_note']+=' Tensão QP superior ao limite de fluência linear; rever modelo de fluência.'

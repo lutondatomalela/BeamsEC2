@@ -69,7 +69,8 @@ class WindowsGroupTests(unittest.TestCase):
                 self.assertIn('Barra',[app.tree_results.heading(c,'text') for c in app.tree_results['displaycolumns']])
                 self.assertEqual(app.df_results.service_combination_crack.iloc[0],'302 (C)')
                 self.assertEqual(app.df_results.service_combination_steel.iloc[0],'304 (C)')
-                self.assertEqual(app.df_results.service_status.iloc[0],'Dados insuficientes')
+                self.assertEqual(app.df_results.service_scope.iloc[0],'Secção (sem flecha)')
+                self.assertEqual(app.df_results.service_deflection_status.iloc[0],'Fora do âmbito')
                 self.assertFalse(app._calculation_running)
                 self.assertTrue(app._program_icon_path.is_file())
                 self.assertEqual(app._program_icon.width(),256)
@@ -80,7 +81,7 @@ class WindowsGroupTests(unittest.TestCase):
                 self.assertEqual(groups['999 (C)'],'EXCLUIDA')
                 with tempfile.TemporaryDirectory() as folder:
                     xlsx=Path(folder)/'groups.xlsx';app._write_excel(str(xlsx))
-                    audit=pd.read_excel(xlsx,sheet_name='11B_Grupos_Combinacoes')
+                    audit=pd.read_excel(xlsx,sheet_name='07_Grupos_Combinacoes')
                     self.assertIn('EXCLUIDA',set(audit.combination_group))
                     for index,scope in enumerate(['Resumo executivo','Relatório técnico','Memória de cálculo']):
                         app.var_pdf_scope.set(scope);pdf=Path(folder)/f'{index}.pdf'

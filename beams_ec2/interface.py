@@ -12,7 +12,7 @@ LABELS = {
     'v_ed_kN':'Esforço transverso (kN)', 't_ed_kNm':'Torção (kNm)',
     'bot_rebar':'Armadura inferior', 'top_rebar':'Armadura superior',
     'skin_rebar':'Armadura de pele', 'solution':'Estribos',
-    'service_status':'Estado ELS', 'service_note':'Diagnóstico ELS',
+    'service_status':'ELS da secção (sem flecha)', 'service_note':'Diagnóstico ELS',
     'service_pending_checks':'Verificações por concluir', 'service_required_data':'Ação necessária',
     'service_wk_est_mm':'Abertura de fendas (mm)', 'service_deflection_status':'Estado da flecha',
     'service_crack_status':'Estado da fendilhação', 'service_stress_status':'Estado das tensões no aço',
@@ -41,18 +41,22 @@ def install(App, sidebar_builder):
                 child.pack_forget()
             elif isinstance(child,ttk.LabelFrame) and str(child.cget('text')).startswith('BeamsEC2'):
                 child.pack_forget()
+        self._section_only_els = True
+        self._compact_workbook = True
+        self.var_history_mode.set('Uma idade efectiva')
+        self.var_service_h0.set('0')
+        self.var_service_shrinkage.set(True)
         for panel in parent.winfo_children():
-            if isinstance(panel,ttk.LabelFrame) and panel.cget('text')=='3. Estados-limite de serviço':
-                advanced=[]
+            if isinstance(panel,ttk.LabelFrame) and str(panel.cget('text')).startswith('2.'):
                 for widget in panel.winfo_children():
                     info=widget.grid_info()
-                    if info and 5<=int(info['row'])<=14:
-                        advanced.append(widget);widget.grid_remove()
-                visible=tk.BooleanVar(value=False)
-                def toggle(widgets=advanced, state=visible):
-                    for widget in widgets:
-                        widget.grid() if state.get() else widget.grid_remove()
-                ttk.Checkbutton(panel,text='Parâmetros de fluência e retração',variable=visible,command=toggle).grid(row=16,column=0,columnspan=2,sticky='w',pady=6)
+                    if info and int(info['row'])==3:widget.grid_remove()
+            if isinstance(panel,ttk.LabelFrame) and panel.cget('text')=='3. Estados-limite de serviço':
+                for widget in panel.winfo_children():
+                    info=widget.grid_info()
+                    if info and int(info['row']) in (3,4,5,6,7,11,13,14):
+                        widget.grid_remove()
+                ttk.Label(panel,text='Fluência e retração automáticas. h0 calculado pela secção; início de secagem: 7 dias.\nELS da secção: tensões e fendilhação. Flecha não incluída nesta fase.',wraplength=320,style='Subtle.TLabel').grid(row=17,column=0,columnspan=2,sticky='w',pady=6)
 
     def tabs(self,parent):
         parent.rowconfigure(0,weight=0);parent.rowconfigure(1,weight=1)
@@ -123,7 +127,7 @@ def install(App, sidebar_builder):
             stats={'members':r.member.nunique() if 'member' in r else 0,'cases':len(r)}
             stats.update({key:int(r.status.eq(state).sum()) if 'status' in r else 0 for key,state in [('ok','OK'),('check','Verificar'),('fail','Falha')]})
             for key,value in stats.items():self._overview_values[key].set(str(value) if len(r) else '—')
-            source=self.input_file_path or 'Tabela colada'
+            source=str(self.input_file_path).replace('\\','/').rsplit('/',1)[-1] or 'Tabela colada'
             self._overview_note.set(f'{source}\n{len(self.df_clean):,} linhas importadas. '+('Análise disponível. Reveja os estados Verificar e Falha antes de exportar.' if len(r) else 'Confirme as combinações e os parâmetros antes de calcular.'))
     App._build_sidebar=sidebar;App._build_tabs=tabs;App.show_df=show
 

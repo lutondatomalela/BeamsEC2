@@ -48,10 +48,10 @@ def run_smoke_test(directory):
             if r.service_combination_crack!='302 (C)' or r.service_combination_steel!='304 (C)':
                 raise RuntimeError('Incorrect service group routing')
             if not app.df_clean.station.isna().all():raise RuntimeError('Node positions were invented')
-            if r.service_status!='Dados insuficientes':raise RuntimeError('Missing span diagram not reported')
+            if r.service_deflection_status!='Fora do âmbito' or pd.notna(r.service_deflection_est_mm):raise RuntimeError('Deflection was not excluded')
             if not app.df_longitudinal_profile.empty:raise RuntimeError('Cutoffs generated without positions')
             xlsx=output/'results.xlsx';app._write_excel(str(xlsx))
-            audit=pd.read_excel(xlsx,sheet_name='11B_Grupos_Combinacoes')
+            audit=pd.read_excel(xlsx,sheet_name='07_Grupos_Combinacoes')
             if 'EXCLUIDA' not in set(audit.combination_group):raise RuntimeError('Missing exclusion audit')
             for name,scope in [('summary','Resumo executivo'),('technical','Relatório técnico'),('memory','Memória de cálculo')]:
                 app.var_pdf_scope.set(scope);pdf=output/f'{name}.pdf';app._write_pdf(str(pdf))
@@ -59,7 +59,7 @@ def run_smoke_test(directory):
                     raise RuntimeError('Invalid PDF: '+name)
         result={'ok':True,'version':APP_VERSION,'checks':['Tk','Windows icon','XLSX import','xlrd available',
                 'node-only input','ELU CQC','ELS CAR/FREQ/QP','excluded case',
-                'missing deflection diagram','XLSX export','three PDF exports']}
+                'section ELS without stations; deflection excluded','XLSX export','three PDF exports']}
     except Exception:
         result['error']=traceback.format_exc()
     finally:

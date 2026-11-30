@@ -320,17 +320,32 @@ def _calculate_member_sls_advanced(app, r: pd.Series, group: pd.DataFrame, case_
     d_top = finite(r.get("d_top_mm"), p.h_mm - 50.0)
     axis_var = getattr(app, "var_moment_axis", None)
     moment_col = str(axis_var.get() if axis_var is not None else "MY").lower()
-    x_m, M_pts, quality, diagram_source = _moment_diagram_serviceability(group, finite(r.get("length_m"), 0.0), moment_col)
-    if len(x_m) < 2:
-        return {"service_status": "Dados insuficientes", "service_note": "Flecha não verificada: diagrama de momentos ELS indisponível.", "service_diagram_quality": "Insuficiente"}, []
-    L_m = max(finite(r.get("length_m"), 0.0), float(x_m[-1]))
-    x_grid_m = np.linspace(0.0, L_m, max(201, 40 * (len(x_m) - 1) + 1))
-    M_grid = np.interp(x_grid_m, x_m, M_pts)
-    x_rebar, local = _local_rebar_profiles_advanced(group, L_m, r)
-    asb_grid = np.interp(x_grid_m, x_rebar, local["as_bot"])
-    ast_grid = np.interp(x_grid_m, x_rebar, local["as_top"])
-    phib_grid = np.interp(x_grid_m, x_rebar, local["phi_bot"])
-    phit_grid = np.interp(x_grid_m, x_rebar, local["phi_top"])
+    section_only = bool(getattr(app, '_section_only_els', False))
+    if section_only:
+        # Imported section actions only. No inferred physical coordinates or integration.
+        group = group.sort_values('__row_order').copy()
+        group['station'] = float('nan')
+        M_grid = np.asarray([safe_float(v, float('nan')) for v in group[moment_col]], dtype=float)
+        if not len(M_grid) or not np.isfinite(M_grid).all():
+            return {'service_status':'Dados insuficientes', 'service_note':'Momentos ELS ausentes ou não finitos.'}, []
+        x_m = x_grid_m = np.arange(len(M_grid), dtype=float)
+        L_m = max(finite(r.get('length_m'), 0), 1e-6)
+        quality, diagram_source = 'Não aplicável', 'Secções importadas; sem coordenadas e sem integração de flecha'
+        _, local = _local_rebar_profiles_advanced(group, L_m, r)
+        asb_grid, ast_grid = local['as_bot'], local['as_top']
+        phib_grid, phit_grid = local['phi_bot'], local['phi_top']
+    else:
+        x_m, M_pts, quality, diagram_source = _moment_diagram_serviceability(group, finite(r.get("length_m"), 0.0), moment_col)
+        if len(x_m) < 2:
+            return {"service_status": "Dados insuficientes", "service_note": "Flecha não verificada: diagrama de momentos ELS indisponível.", "service_diagram_quality": "Insuficiente"}, []
+        L_m = max(finite(r.get("length_m"), 0.0), float(x_m[-1]))
+        x_grid_m = np.linspace(0.0, L_m, max(201, 40 * (len(x_m) - 1) + 1))
+        M_grid = np.interp(x_grid_m, x_m, M_pts)
+        x_rebar, local = _local_rebar_profiles_advanced(group, L_m, r)
+        asb_grid = np.interp(x_grid_m, x_rebar, local["as_bot"])
+        ast_grid = np.interp(x_grid_m, x_rebar, local["as_top"])
+        phib_grid = np.interp(x_grid_m, x_rebar, local["phi_bot"])
+        phit_grid = np.interp(x_grid_m, x_rebar, local["phi_top"])
     local_rebar_used = bool(
         ("as_bot_local_mm2" in group.columns and group["as_bot_local_mm2"].map(lambda v: math.isfinite(safe_float(v, float("nan"))) and safe_float(v, 0) > 0).any())
         or ("as_top_local_mm2" in group.columns and group["as_top_local_mm2"].map(lambda v: math.isfinite(safe_float(v, float("nan"))) and safe_float(v, 0) > 0).any())
@@ -377,18 +392,26 @@ def _calculate_member_sls_advanced(app, r: pd.Series, group: pd.DataFrame, case_
             "curvature_shrinkage_1_per_m": active["curvature_shrinkage_1_per_mm"] * 1000.0,
             "curvature_total_1_per_m": active["curvature_total_1_per_mm"] * 1000.0,
         })
-    support, support_source = _resolve_support_advanced(app, group, params)
-    x_mm = x_grid_m * 1000.0
-    _, y_short, residual_short = _integrate_curvature_advanced(x_mm, k_short, support)
-    _, y_final, residual_final = _integrate_curvature_advanced(x_mm, k_final, support)
-    for pr, yi, yf in zip(point_rows, y_short, y_final):
-        pr["support_condition"] = support
-        pr["deflection_instant_mm"] = float(yi)
-        pr["deflection_final_mm"] = float(yf)
-    delta_inst = float(np.max(np.abs(y_short)))
-    delta_final = float(np.max(np.abs(y_final)))
-    delta_used = delta_final if params.long_term else delta_inst
-    limit = L_m * 1000.0 / max(params.deflection_limit_denominator, 1.0)
+    if section_only:
+        support = support_source = 'Não aplicável: flecha fora do âmbito'
+        residual = residual_short = residual_final = {'disp_residual_mm':float('nan'), 'rotation_residual_rad':float('nan')}
+        delta_inst = delta_final = delta_used = limit = float('nan')
+        for index, pr in enumerate(point_rows):
+            pr['x_m'] = float('nan')
+            pr['node'] = str(group.iloc[index].get('node', ''))
+    else:
+        support, support_source = _resolve_support_advanced(app, group, params)
+        x_mm = x_grid_m * 1000.0
+        _, y_short, residual_short = _integrate_curvature_advanced(x_mm, k_short, support)
+        _, y_final, residual_final = _integrate_curvature_advanced(x_mm, k_final, support)
+        for pr, yi, yf in zip(point_rows, y_short, y_final):
+            pr["support_condition"] = support
+            pr["deflection_instant_mm"] = float(yi)
+            pr["deflection_final_mm"] = float(yf)
+        delta_inst = float(np.max(np.abs(y_short)))
+        delta_final = float(np.max(np.abs(y_final)))
+        delta_used = delta_final if params.long_term else delta_inst
+        limit = L_m * 1000.0 / max(params.deflection_limit_denominator, 1.0)
     wk_max = float(max(wk_vals) if wk_vals else 0.0)
     sigs_max = float(max(sigs_vals) if sigs_vals else 0.0)
     sigc_max = float(max(sigc_vals) if sigc_vals else 0.0)
@@ -400,9 +423,13 @@ def _calculate_member_sls_advanced(app, r: pd.Series, group: pd.DataFrame, case_
     concrete_status = "OK" if sigc_max <= concrete_lim + 1e-9 else "Não verifica"
     axial_service = max(abs(finite(v, 0.0)) for v in group.get("fx", pd.Series([0.0]))) if "fx" in group.columns else 0.0
     axial_ratio = axial_service * 1000.0 / max(A * cp["fctm"], 1e-9)
-    checks = [crack_status, defl_status, steel_status, concrete_status]
+    if section_only:
+        defl_status = "Fora do âmbito"
+    checks = [crack_status, steel_status, concrete_status] if section_only else [crack_status, defl_status, steel_status, concrete_status]
     status = "OK" if all(v == "OK" for v in checks) else "Não verifica"
     note = "Cálculo por curvaturas com envelope ELS, condição de apoio e efeitos diferidos."
+    if section_only:
+        note = "Verificações da secção nos esforços importados; fluência e retração automáticas. Flecha fora do âmbito desta fase."
     if quality == "Insuficiente":
         status = "Dados insuficientes"
         note = "Flecha não validada: importar pelo menos 3 estações nesta combinação ELS."
@@ -417,6 +444,7 @@ def _calculate_member_sls_advanced(app, r: pd.Series, group: pd.DataFrame, case_
         status = "Dados insuficientes"
         note = "Diagrama de curvaturas incompatível com encastre-encastre; rever apoios/estações."
     return {
+        "service_scope": "Secção (sem flecha)" if section_only else "Secção e flecha",
         "service_combination": case_label,
         "service_case_source": source_note,
         "service_regime": params.regime,
@@ -425,7 +453,7 @@ def _calculate_member_sls_advanced(app, r: pd.Series, group: pd.DataFrame, case_
         "service_boundary_disp_residual_mm": residual["disp_residual_mm"],
         "service_boundary_rotation_residual_rad": residual["rotation_residual_rad"],
         "service_points_imported": len(x_m),
-        "service_points_integrated": len(x_grid_m),
+        "service_points_integrated": 0 if section_only else len(x_grid_m),
         "service_diagram_quality": quality,
         "service_diagram_source": diagram_source,
         "service_RH_pct": params.rh_pct,
@@ -650,7 +678,7 @@ def _sls_audit_df_advanced(results: pd.DataFrame) -> pd.DataFrame:
         "service_deflection_final_mm", "service_deflection_est_mm", "service_deflection_lim_mm",
         "service_deflection_limit", "service_crack_status", "service_deflection_status",
         "service_concrete_status", "service_stress_status", "service_creep_status",
-        "service_combination_creep", "service_status", "service_pending_checks", "service_required_data", "service_note",
+        "service_combination_creep", "service_scope", "service_status", "service_pending_checks", "service_required_data", "service_note",
     ]
     if results is None or results.empty:
         return pd.DataFrame()
@@ -1226,6 +1254,10 @@ def _calc_memory_df_advanced(results: pd.DataFrame) -> pd.DataFrame:
             if incomplete is not None and 'flecha' in str(item).lower():
                 base.at[index, 'Valor'] = 'Não verificada'
                 base.at[index, 'Estado/Nota'] = 'Dados insuficientes: ' + str(incomplete.get('service_diagram_source', 'diagrama não validado'))
+    if results is not None and not results.empty and 'service_scope' in results and results.service_scope.eq('Secção (sem flecha)').all() and not base.empty:
+        mask=base['Item'].astype(str).str.contains('flecha',case=False)
+        base.loc[mask,'Valor']='Fora do âmbito'
+        base.loc[mask,'Estado/Nota']='Não calculada nesta fase; Station não utilizado'
     rows = []
     if results is not None and not results.empty:
         for _, r in results.iterrows():
