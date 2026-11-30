@@ -5,6 +5,7 @@
 - Fluência e retração automáticas com h0=2Ac/u e uma idade efectiva. Entrada simplificada: RH, idade de carregamento, idade final e classe de cimento. Início de secagem de 7 dias identificado como hipótese.
 - XLSX compacto com 11 folhas, ELS por armadura distinta e por combinação, sem duplicar uma memória extensa para cada combinação ELU. Envelopes ELU preservados individualmente.
 - Origem identificada apenas pelo nome do ficheiro, incluindo caminhos Windows.
+- Validação física dos eixos do modelo X longitudinal: torção MX; flexão MY/FZ ou MZ/FY. Corrigida a contagem de avisos ELS no resumo executivo.
 - Testes garantem ausência de integração, independência de Station, manutenção da limitação axial e estrutura compacta.
 
 # v0.1.3-dev5 — apresentação da aplicação

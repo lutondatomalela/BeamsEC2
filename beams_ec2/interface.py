@@ -151,3 +151,13 @@ def theme(app):
     style.configure('Treeview.Heading',background='#e6ebf1',foreground='#243247',padding=(8,9))
     style.configure('Primary.TButton',background='#204c6b',foreground='white')
     style.map('Primary.TButton',background=[('active','#16394f')])
+
+
+def validate_axes(moment,shear,torsion):
+    """The section model uses local X as its longitudinal/axial direction."""
+    if torsion not in ('MX','Nenhuma'):
+        return 'No modelo com X longitudinal e FX axial, a torção é MX. Confirme os eixos locais antes de calcular.'
+    expected={'MY':'FZ','MZ':'FY'}.get(moment)
+    if expected and shear != expected:
+        return f'A flexão {moment} associa-se ao corte {expected}. Confirme os eixos locais e a orientação da secção; não misture planos de flexão.'
+    return None

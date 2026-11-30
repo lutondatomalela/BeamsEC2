@@ -18,3 +18,7 @@ Combinações ausentes e esforço normal relevante continuam a exigir revisão. 
 ## Memória XLSX
 
 A distribuição apresenta 11 folhas com identificação, parâmetros, resumo, esforços importados, ELU por caso, ELS por armadura distinta, pormenorização, classificação das combinações, ELS por combinação, validação e notas. O identificador da armadura permite cruzar o resumo com a auditoria ELS sem repetir a mesma verificação por todos os casos ELU. O ficheiro de origem é identificado pelo nome, sem o caminho privado do computador.
+
+## Eixos locais
+
+O modelo considera X longitudinal e FX axial: a torção corresponde a MX. A flexão MY associa-se ao corte FZ; a flexão MZ associa-se ao corte FY. Confirme também a orientação da secção. A aplicação rejeita pares de eixos incompatíveis com este modelo; não transforma automaticamente esforços globais em locais.

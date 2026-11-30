@@ -381,7 +381,8 @@ def _validate_inputs_explicit(self):
         return "Indique as combinações ELU por números ou intervalos."
     if not any(v.get().strip() for v in (self.var_sls_char_cases, self.var_sls_freq_cases, self.var_sls_qp_cases)):
         return "Indique pelo menos um grupo ELS. Para uma avaliação completa, preencha característica e quase-permanente."
-    return None
+    from .interface import validate_axes
+    return validate_axes(self.var_moment_axis.get(), self.var_shear_axis.get(), self.var_torsion_axis.get())
 BeamsEC2App.validate_inputs = _validate_inputs_explicit
 
 from .interface import install as _install_interface

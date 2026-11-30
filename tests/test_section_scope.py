@@ -42,3 +42,10 @@ class SectionScopeTests(unittest.TestCase):
         r=pd.DataFrame({'member':[1,2,3], 'status':['OK','Verificar','Falha'], 'service_status':['OK','Dados insuficientes','Não verifica']})
         table=_executive_summary_df_report_base(r,r).set_index('Indicador')
         self.assertEqual(table.loc['Avisos ELS','Valor'],2)
+
+    def test_physical_axis_consistency(self):
+        from beams_ec2.interface import validate_axes
+        self.assertIsNone(validate_axes('MY','FZ','MX'))
+        self.assertIsNone(validate_axes('MZ','FY','Nenhuma'))
+        self.assertIn('torção é MX',validate_axes('MZ','FZ','MY'))
+        self.assertIn('corte FY',validate_axes('MZ','FZ','MX'))
