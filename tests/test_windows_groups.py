@@ -32,6 +32,7 @@ class WindowsGroupTests(unittest.TestCase):
                 self.assertNotIn(position,occupied,'Overlapping ELS controls')
                 occupied.append(position)
 
+        self.assertEqual(len(app._main_navigation.tabs()),4)
         failures=[];completed=[]
         def fail(*args,**kwargs):
             failures.append(str(args));app.quit()
@@ -63,6 +64,9 @@ class WindowsGroupTests(unittest.TestCase):
                 app.mainloop();app.after_cancel(watchdog)
                 self.assertFalse(failures,failures);self.assertTrue(completed)
                 self.assertEqual(len(app.df_results),1)
+                app.update()
+                self.assertEqual(app._overview_values['members'].get(),'1')
+                self.assertIn('Barra',[app.tree_results.heading(c,'text') for c in app.tree_results['displaycolumns']])
                 self.assertEqual(app.df_results.service_combination_crack.iloc[0],'302 (C)')
                 self.assertEqual(app.df_results.service_combination_steel.iloc[0],'304 (C)')
                 self.assertEqual(app.df_results.service_status.iloc[0],'Dados insuficientes')

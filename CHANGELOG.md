@@ -1,3 +1,11 @@
+# v0.1.3-dev5 — apresentação da aplicação
+
+- Navegação agrupada em visão geral, dados, resultados e documentação.
+- Ações principais sempre acessíveis e estado centralizado no rodapé.
+- Parâmetros avançados ELS recolhidos por defeito.
+- Indicadores de análise, tabelas compactas com cabeçalhos legíveis, ordenação e detalhe da linha selecionada.
+- Sem alterações aos modelos de cálculo ou dados exportados.
+
 # v0.1.3-dev4 — interface e diagnóstico ELS
 
 - Removidos os controlos do modo ELS anterior, reconhecimento automático e regime base da interface pública; classificação explícita por grupos.

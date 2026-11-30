@@ -11,7 +11,7 @@ from . import advanced as _implementation
 from .table_io import read_table_file
 globals().update({k: v for k, v in vars(_implementation).items() if not k.startswith("__")})
 
-APP_VERSION = "v0.1.3-dev4"
+APP_VERSION = "v0.1.3-dev5"
 APP_TITLE = "BeamsEC2 - Dimensionamento de Vigas Segundo o EC2"
 APP_AUTHOR = ""
 APP_TABLE_DESCRIPTION = (
@@ -383,3 +383,6 @@ def _validate_inputs_explicit(self):
         return "Indique pelo menos um grupo ELS. Para uma avaliação completa, preencha característica e quase-permanente."
     return None
 BeamsEC2App.validate_inputs = _validate_inputs_explicit
+
+from .interface import install as _install_interface
+_install_interface(BeamsEC2App, BeamsEC2App._build_sidebar)
