@@ -72,7 +72,7 @@ def install(App, sidebar_builder):
         ttk.Label(overview,text='1  Importar e confirmar dados     2  Classificar combinações     3  Calcular e rever resultados',style='Subtle.TLabel').pack(anchor='w',pady=(6,18))
         cards=ttk.Frame(overview);cards.pack(fill='x')
         self._overview_values={}
-        for index,(key,title) in enumerate([('members','Barras'),('cases','Combinações ELU'),('ok','OK'),('check','Verificar'),('fail','Falha')]):
+        for index,(key,title) in enumerate([('members','Barras'),('cases','Envelopes ELU'),('ok','OK'),('check','Verificar'),('fail','Falha')]):
             card=ttk.LabelFrame(cards,text=title,padding=12);card.grid(row=0,column=index,sticky='ew',padx=4);cards.columnconfigure(index,weight=1)
             value=tk.StringVar(value='—');self._overview_values[key]=value
             ttk.Label(card,textvariable=value,font=('Segoe UI',20,'bold')).pack(anchor='w')
