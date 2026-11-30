@@ -48,7 +48,8 @@ def compact_workbook_frames(app):
     yield '03_Esforcos_Importados', getattr(app,'df_raw',app.df_clean)
     flex=d._flexure_audit_df_report_base(r).reset_index(drop=True)
     vt=d._vt_audit_df_report_base(r).reset_index(drop=True)
-    yield '04_ELU', pd.concat([flex,vt[[c for c in vt if c not in flex]]],axis=1)
+    materials=r[[c for c in ('material','fck_MPa','fyk_MPa','cover_mm','length_m') if c in r and c not in flex and c not in vt]].reset_index(drop=True)
+    yield '04_ELU', pd.concat([flex,vt[[c for c in vt if c not in flex]],materials],axis=1)
     sls=a._sls_audit_df_advanced(r)
     # Each distinct cage has the same ELS response across its ELU cases.
     keys=[c for c in ('member','story','name','service_cage_id') if c in r]
